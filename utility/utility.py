@@ -27,9 +27,12 @@ class Application:
         nss_ports = [ "GPIOA", "GPIOB", "GPIOC", "GPIOD", "GPIOE", "GPIOF", "GPIOG", "GPIOH" ]
 
         self.fieldSPI = FieldSPISelection(self.root, spi_selections, nss_ports)
-        self.fieldFlashInfo = FieldFlashInformation(self.root)
-        self.fieldFlash = FieldFlashCommands(self.root, self._cb_flash_ID, self._cb_flash_ERASE, self._cb_flash_STATUS)
+        self.fieldFlash = FieldFlashCommands(self.root, self._cb_flash_Update_Info, self._cb_flash_Chip_Erase)
         self.fieldJLink = FieldJLinkCommands(self.root, self._cb_JLink_HALT, self._cb_JLink_RESET)
+
+        self.fieldJLink.SetDevice("STM32F407VG")
+        self.fieldJLink.SetSerialNumber("---")
+        self.fieldJLink.SetInterface("SWD (4 MHz)")
 
         self.GUI()
         self._config_gui_by_jlink_state(False)
@@ -47,29 +50,28 @@ class Application:
     def GUI(self):
         self.root.title("SPI Flash Proxy")
 
-        self.root.geometry("640x250")
+        self.root.geometry("600x200")
         self.root.resizable(True, True)
 
-        self.fieldSPI.grid(row=0, column=0, sticky="ew", padx=15, pady=(10, 5))
-        ttk.Separator(self.root, orient=tk.VERTICAL).grid(row=0, column=1, rowspan=1, sticky="ns", pady=(20, 20))
-        self.fieldFlash.grid(row=0, column=2, sticky="ew", padx=15, pady=(10, 5))
-        ttk.Separator(self.root, orient=tk.VERTICAL).grid(row=0, column=3, rowspan=1, sticky="ns", pady=(20, 20))
-        self.fieldFlashInfo.grid(row=0, column=4, sticky="ew", padx=15, pady=(10, 5))
+        self.fieldJLink.grid(row=0, column=0, sticky="nsew", padx=(10, 5))
+        self.fieldSPI.grid(row=0, column=1, sticky="nsew", padx=(5, 5))
+        self.fieldFlash.grid(row=0, column=2, sticky="nsew", padx=(5, 10))
 
-        ttk.Separator(self.root, orient=tk.HORIZONTAL).grid(row=1, column=0, columnspan=5, sticky="ew", padx=35)
-        self.fieldJLink.grid(row=2, column=0, columnspan=5, sticky="ew", padx=15, pady=(5, 5))
-
-        self.root.columnconfigure(0, weight=1, uniform="fields")
+        self.root.columnconfigure(1, weight=1, uniform="fields")
         self.root.columnconfigure(2, weight=1, uniform="fields")
+
+
 
     def _config_gui_by_jlink_state(self, halted: bool):
         self.fieldFlash.SetState(halted)
         if halted:
             self.fieldJLink.SetStateRESET(True)
             self.fieldJLink.SetStateHALT(False)
+            self.fieldJLink.SetSerialNumber(str(self.jlink.serialNumber()))
         else:
             self.fieldJLink.SetStateHALT(True)
             self.fieldJLink.SetStateRESET(False)
+            self.fieldJLink.SetSerialNumber("---")
 
 
 
@@ -131,14 +133,7 @@ class Application:
 
 
 # Flash
-
-    def _get_str_from_hash(self, hash, code):
-        result = hash.get(code)
-        if not result:
-            return f"Unknown (0x{code:02X})"
-        return result
-    
-    def _cb_flash_ID(self):
+    def _cb_flash_Update_Info(self):
         try:
             self._configure_spi()
             desc = self.flash.GetDescriptor()
@@ -146,33 +141,26 @@ class Application:
             print(f"Read flash ID failed: {e}")
             return
 
+        self.fieldFlash.SetManufacturer( self._get_str_from_hash(MANUFACTURER, desc.Manufacturer) )
+        self.fieldFlash.SetMemoryType( self._get_str_from_hash(MEMORY_TYPE, desc.MemoryType) )
+        self.fieldFlash.SetCapacity( self._get_str_from_hash(CAPACITY, desc.Capacity) )
+        self.fieldFlash.SetUniqueID( desc.UniqueID.hex(':').upper() )
 
-        self.fieldFlashInfo.SetManufacturer( self._get_str_from_hash(MANUFACTURER, desc.Manufacturer) )
-        self.fieldFlashInfo.SetMemoryType( self._get_str_from_hash(MEMORY_TYPE, desc.MemoryType) )
-        self.fieldFlashInfo.SetCapacity( self._get_str_from_hash(CAPACITY, desc.Capacity) )
-        self.fieldFlashInfo.SetUniqueID( desc.UniqueID.hex(':').upper() )
-        
+    def _get_str_from_hash(self, hash, code):
+        result = hash.get(code)
+        if not result:
+            return f"Unknown (0x{code:02X})"
+        return result
 
 
-
-    def _cb_flash_ERASE(self):
+    def _cb_flash_Chip_Erase(self):
         try:
             self._configure_spi()
             self.flash.WriteEnable()
             self.flash.EraseChip()
-        except Exception as e:
-            print(f"Erase flash failed: {e}")
-            return
-        
-        print(f"Erase command was sended to flash")
-
-
-    def _cb_flash_STATUS(self):
-        try:
-            self._configure_spi()
             print(self.flash.IsChipBusy())
         except Exception as e:
-            print(f"Read flash Status 1 failed: {e}")
+            print(f"Erase flash failed: {e}")
             return
 
 

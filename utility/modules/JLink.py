@@ -63,7 +63,6 @@ class JLinkController:
     def connected(self) -> bool:
         return self._jlink is not None
 
-
     def disconnect(self):
         if self._jlink is None:
             return
@@ -72,3 +71,11 @@ class JLinkController:
         self._jlink = None
 
         jlink.close()
+
+
+# Serial Number
+    def serialNumber(self) -> int:
+        if self._jlink is None:
+            raise RuntimeError("J-Link is not connected")
+        
+        return self._jlink.serial_number
