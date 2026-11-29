@@ -12,13 +12,18 @@ from modules.GUI import *
 
 
 
+JLINK_DEVICE    = "STM32F407VG"
+JLINK_INTERFACE = pylink.enums.JLinkInterfaces.SWD
+JLINK_SPEED_KHZ = 4000
+
+
 
 class Application:
     def __init__(self):
         self.root = tk.Tk()
         self._closing = False
 
-        self.jlink = JLinkController("STM32F407VG")
+        self.jlink = JLinkController(JLINK_DEVICE, JLINK_INTERFACE, JLINK_SPEED_KHZ)
         self.flash = Flash(FlashAccess(self._transfer, self._select_chip))
         
         self.root.protocol("WM_DELETE_WINDOW", self.OnClose)
@@ -34,9 +39,9 @@ class Application:
         self.fieldFlash = FieldFlashCommands(self.root, self._cb_flash_Update_Info, self._cb_flash_Chip_Erase)
         self.fieldJLink = FieldJLinkCommands(self.root, self._cb_JLink_HALT, self._cb_JLink_RESET)
 
-        self.fieldJLink.SetDevice("STM32F407VG") # TODO: Replace this stub with real data
+        self.fieldJLink.SetDevice(JLINK_DEVICE)
         self.fieldJLink.SetSerialNumber("---")
-        self.fieldJLink.SetInterface("SWD (4 MHz)") # TODO: Replace this stub with real data
+        self.fieldJLink.SetInterface(f"{self._jlink_interface_enum_to_str(JLINK_INTERFACE)} ({JLINK_SPEED_KHZ} kHz)")
 
         self.GUI()
         self._config_gui_by_jlink_state(False)
@@ -70,6 +75,14 @@ class Application:
         self.root.columnconfigure(2, weight=1, uniform="fields")
 
 
+    def _jlink_interface_enum_to_str(self, interface: pylink.enums.JLinkInterfaces) -> str:
+        return {
+            pylink.enums.JLinkInterfaces.JTAG: "JTAG",
+            pylink.enums.JLinkInterfaces.SWD: "SWD",
+            pylink.enums.JLinkInterfaces.FINE: "FINE",
+            pylink.enums.JLinkInterfaces.ICSP: "ICSP",
+            pylink.enums.JLinkInterfaces.SPI: "SPI",
+            pylink.enums.JLinkInterfaces.C2: "C2"}[interface]
 
     def _config_gui_by_jlink_state(self, halted: bool):
         self.fieldFlash.SetState(halted)

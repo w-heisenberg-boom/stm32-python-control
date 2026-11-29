@@ -2,9 +2,10 @@ import pylink
 
 
 class JLinkController:
-    def __init__(self, device: str, interface=pylink.enums.JLinkInterfaces.SWD):
+    def __init__(self, device: str, interface=pylink.enums.JLinkInterfaces.SWD, speed_khz: int = 4000):
         self._device = device
         self._interface = interface
+        self._speed = speed_khz
         self._jlink: pylink.JLink | None = None
 
 
@@ -34,6 +35,7 @@ class JLinkController:
             opened = True
 
             jlink.set_tif(self._interface)
+            jlink.set_speed(self._speed)
             jlink.connect(self._device)
 
             jlink.reset(halt=True)
