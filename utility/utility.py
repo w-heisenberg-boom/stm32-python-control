@@ -53,7 +53,7 @@ class Application:
     def GUI(self):
         self.root.title("SPI Flash Proxy")
 
-        self.root.geometry("600x200")
+        self.root.geometry("600x205")
         self.root.resizable(True, True)
 
         self.fieldJLink.grid(row=0, column=0, sticky="nsew", padx=(10, 5))
@@ -107,10 +107,8 @@ class Application:
     def _cb_JLink_HALT(self):
         try:
             self.jlink.halt()
-            print("Target halted")
-
         except pylink.errors.JLinkException as e:
-            print(f"JLink HALT error: {e}")
+            WindowError(self.root, "JLink", f"HALT failed: {e}")
             return
 
         self._config_gui_by_jlink_state(True)
@@ -118,10 +116,8 @@ class Application:
     def _cb_JLink_RESET(self):
         try:
             self.jlink.reset()
-            print("Target reset")
-
         except pylink.errors.JLinkException as e:
-            print(f"JLink RESET error: {e}")
+            WindowError(self.root, "JLink", f"RESET failed: {e}")
             return
 
         self._config_gui_by_jlink_state(False)
@@ -145,13 +141,14 @@ class Application:
             
             desc = self.flash.GetDescriptor()
         except Exception as e:
-            print(f"Read flash ID failed: {e}")
+            WindowError(self.root, "SPI Flash", f"Read ID failed: {e}")
             return
 
         self.fieldFlash.SetManufacturer( self._get_str_from_hash(MANUFACTURER, desc.Manufacturer) )
         self.fieldFlash.SetMemoryType( self._get_str_from_hash(MEMORY_TYPE, desc.MemoryType) )
         self.fieldFlash.SetCapacity( self._get_str_from_hash(CAPACITY, desc.Capacity) )
         self.fieldFlash.SetUniqueID( desc.UniqueID.hex(':').upper() )
+        WindowInformation(self.root, "SPI Flash", "Successful updated!", True)
 
     def _get_str_from_hash(self, hash, code):
         result = hash.get(code)
@@ -183,22 +180,22 @@ class Application:
             start = time.monotonic()
             while not progress.cancelled:
                 if not self.flash.IsChipBusy():
-                    print("Sehr Gut! Successful erased")
+                    WindowInformation(self.root, "SPI Flash", "Successful erased!", True)
                     return
 
                 if progress.timeout is not None:
                     if time.monotonic() - start >= progress.timeout:
-                        print("Flash erasing timeout")
+                        WindowError(self.root, "SPI Flash", "Erasing timeout")
                         return
 
                 if progress.cancel_event.wait(0.5):
                     break
 
                 self.root.after(0, progress.update)
-            print("Flash erase polling cancelled")
+            WindowWarning(self.root, "SPI Flash", f"Erase polling cancelled, chip may still be busy")
 
         except Exception as e:
-            print(f"Error while erasing: {e}")
+            WindowError(self.root, "SPI Flash", f"Erasing failed: {e}")
 
         finally:
             self.root.after(0, progress.close)

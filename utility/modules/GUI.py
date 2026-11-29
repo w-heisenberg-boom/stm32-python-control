@@ -161,7 +161,7 @@ class WindowInformation(tk.Toplevel):
         self.resizable(False, False)
         self.geometry("300x100" if interactive else "300x80")
 
-        self.protocol("WM_DELETE_WINDOW", lambda: None)
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.transient(parent)
         self.grab_set()
         
