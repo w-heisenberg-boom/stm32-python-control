@@ -1,8 +1,10 @@
 import re
+import threading
 from typing import Callable
 from dataclasses import dataclass
 import tkinter as tk
 from tkinter import ttk
+
 
 
 def PlaceOnCenter(window: tk.Toplevel):
@@ -26,11 +28,43 @@ def PlaceOnCenter(window: tk.Toplevel):
 
 
 
+
 # ****************************************************************************************************
 #
+#  Widgets
+#
+# ****************************************************************************************************
+
+# **************************************************
+#  Information label
+# **************************************************
+
+class InformationLabel():
+    def __init__(self, parent, row: int, text: str, value: str = "-"):
+        self._row = row
+
+        self._text = text
+        self._value = value
+
+        self._l_text = tk.Label(parent, text=f"{self._text}:", anchor="center")
+        self._l_val  = tk.Label(parent, text=self._value, anchor="center")
+
+        self._l_text.grid(row=row, column=0, sticky="ew")
+        self._l_val.grid(row=row, column=1, sticky="ew")
+
+# API
+    def set(self, value: str):
+        self._value = value
+        self._l_val.config(text=self._value)
+
+    @property
+    def value(self) -> str:
+        return self._value
+
+
+# **************************************************
 #  Number entry
-#
-# ****************************************************************************************************
+# **************************************************
 
 # DEC or HEX
 class EntryNumber(ttk.Entry):
@@ -57,11 +91,17 @@ class EntryNumber(ttk.Entry):
 
 
 
+
+
 # ****************************************************************************************************
 #
 #  Windows
 #
 # ****************************************************************************************************
+
+# **************************************************
+#  Status
+# **************************************************
 
 class WindowError(tk.Toplevel):
     def __init__(self, parent, title: str, message: str):
@@ -121,7 +161,7 @@ class WindowInformation(tk.Toplevel):
         self.resizable(False, False)
         self.geometry("300x100" if interactive else "300x80")
 
-        self.protocol("WM_DELETE_WINDOW", lambda: None)
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.transient(parent)
         self.grab_set()
         
@@ -141,6 +181,135 @@ class WindowInformation(tk.Toplevel):
 
 
 
+class WindowSelection(tk.Toplevel):
+    def __init__(self, parent, title: str, message: str):
+        super().__init__(parent)
+        self._result = False
+
+        self.title(title)
+        self.resizable(False, False)
+        self.geometry("300x100")
+
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.transient(parent)
+
+        self._frame_message = tk.Frame(self)
+        tk.Label(self._frame_message, image="::tk::icons::information").pack(side="left")
+        tk.Label( self._frame_message, text=message).pack(side="right")
+        self._frame_message.pack(side="top", pady=(10, 0))
+
+        self._frame_buttons = ttk.Frame(self)
+        ttk.Button(self._frame_buttons, text="OK", command=self._ok).pack(side="left", padx=5)
+        ttk.Button(self._frame_buttons, text="Cancel", command=self._cancel).pack(side="left", padx=5)
+        self._frame_buttons.pack(side="bottom", pady=15)
+
+        PlaceOnCenter(self)
+
+        if not self.winfo_viewable():
+            self.wait_visibility()
+        self.grab_set()
+        self.focus_set()
+
+    def _ok(self):
+        self._result = True
+        self.destroy()
+
+    def _cancel(self):
+        self._result = False
+        self.destroy()
+
+    @classmethod
+    def show(cls, parent, title: str, message: str) -> bool:
+        window = cls(parent, title, message)
+        window.wait_window()
+        return window._result
+
+    
+
+
+
+# **************************************************
+#  Progress
+# **************************************************
+
+class FlashProcessDotWindow:
+    def __init__(self, parent, title: str, process: str, timeout: int | None = None):
+        self._process = process
+        self._timeout = timeout
+        self._step = 0
+
+        self._cancel_event = threading.Event()
+        self._closed = False
+
+        self._window = tk.Toplevel(parent)
+        self._window.geometry("250x40")
+        self._window.title(title)
+        self._window.resizable(False, False)
+
+        self._window.protocol("WM_DELETE_WINDOW", self._cancel)
+        self._window.transient(parent)
+        self._window.grab_set()
+
+        self._window.lift()
+        self._window.attributes("-topmost", True)
+        self._window.after_idle(lambda: self._window.attributes("-topmost", False))
+
+        self._label = ttk.Label(self._window, text=self._process)
+        self._label.pack(anchor="center", expand=True)
+
+        self._center_on_parent()
+
+    def _center_on_parent(self):
+        self._window.update_idletasks()
+
+        parent_x = self._window.master.winfo_rootx()
+        parent_y = self._window.master.winfo_rooty()
+
+        parent_width = self._window.master.winfo_width()
+        parent_height = self._window.master.winfo_height()
+
+        window_width = self._window.winfo_width()
+        window_height = self._window.winfo_height()
+
+        x = parent_x + (parent_width - window_width) // 2
+        y = parent_y + (parent_height - window_height) // 2
+
+        self._window.geometry(f"+{x}+{y}")
+
+    def _cancel(self):
+        self._cancel_event.set()
+        self.close()
+
+    def update(self):
+        if self._closed:
+            return
+
+        self._step += 1
+        self._label.configure(text=self._process + "." * self._step)
+
+        if self._step >= 3:
+            self._step = 0
+
+    def close(self):
+        if self._closed:
+            return
+
+        self._closed = True
+        self._window.destroy()
+
+    @property
+    def cancelled(self) -> bool:
+        return self._cancel_event.is_set()
+
+    @property
+    def cancel_event(self) -> threading.Event:
+        return self._cancel_event
+
+    @property
+    def timeout(self) -> int | None:
+        return self._timeout
+
+
 
 
 # ****************************************************************************************************
@@ -153,7 +322,7 @@ class WindowInformation(tk.Toplevel):
 #  SPI Selection
 # **************************************************
 
-class FieldSPISelection(ttk.Frame):
+class FieldSPISelection(tk.LabelFrame):
     @dataclass
     class Represent:
         spi:    str
@@ -162,7 +331,7 @@ class FieldSPISelection(ttk.Frame):
         mosi:   list[str]
 
     def __init__(self, parent, selections: list[Represent], nss_ports: list[str]):
-        super().__init__(parent)
+        super().__init__(parent, text=" SPI Selection ", borderwidth=1, relief="solid", padx=10, pady=10)
         self._parent = parent
         self._nss_ports = nss_ports
         self._selections = selections
@@ -205,9 +374,9 @@ class FieldSPISelection(ttk.Frame):
         cbox.grid(row=row, column=1, sticky="ew", columnspan=3, pady=(0, 10))
 
     def _draw_text_cbox_entry_field(self, root, cbox: ttk.Combobox, entry: ttk.Entry, name: str, row: int):
-        ttk.Label(root, text=name).grid(row=row, column=0, sticky="ew", pady=(0, 10))
-        cbox.grid(row=row, column=1, padx=(0, 10), sticky="ew", pady=(0, 10))  
-        entry.grid(row=row, column=2, sticky="ew", pady=(0, 10))  
+        ttk.Label(root, text=name).grid(row=row, column=0, sticky="ew")
+        cbox.grid(row=row, column=1, sticky="ew", padx=(0, 10))
+        entry.grid(row=row, column=2, sticky="ew")  
 
 
     def _changed_cbox_spi(self, event):
@@ -256,28 +425,61 @@ class FieldSPISelection(ttk.Frame):
 #  Flash commands
 # **************************************************    
 
-class FieldFlashCommands(ttk.Frame):
-    def __init__(self, parent, cb_ID: Callable[[None], None], cb_ERASE: Callable[[None], None], cb_STATUS: Callable[[None], None]):
-        super().__init__(parent)
+class FieldFlashCommands(tk.LabelFrame):
+    def __init__(self, parent, cb_Update_Info: Callable[[None], None], cb_Chip_Erase: Callable[[None], None]):
+        super().__init__(parent, text=" Flash ", borderwidth=1, relief="solid", padx=10, pady=10)
         self._parent = parent
 
-        self._btn_ID = ttk.Button(self, text="ID", command=cb_ID, padding=(0, 8, 0, 8))
-        self._btn_ID.grid(row=0, column=0, sticky="ew", pady=(0, 20))
+        self._f_flash_info = ttk.Frame(self)
+        self._manufacturer = InformationLabel(self._f_flash_info, row=0, text="Manufacturer")
+        self._memory_type  = InformationLabel(self._f_flash_info, row=1, text="Memory Type")
+        self._capacity     = InformationLabel(self._f_flash_info, row=2, text="Capacity")
 
-        self._btn_ERASE = ttk.Button(self, text="ERASE", command=cb_ERASE, padding=(0, 8, 0, 8))
-        self._btn_ERASE.grid(row=1, column=0, sticky="ew", pady=(0, 20))
+        self._f_flash_id = ttk.Frame(self)
+        self._unique_id  = tk.Label(self._f_flash_id, text="--:--:--:--:--:--:--:--", anchor="center")
 
-        self._btn_STATUS = ttk.Button(self, text="STATUS", command=cb_STATUS, padding=(0, 8, 0, 8))
-        self._btn_STATUS.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        
+        self._f_buttons = ttk.Frame(self)
+        self._btn_Update_Info   = ttk.Button(self._f_buttons, text="Update Info", command=cb_Update_Info)
+        self._btn_Chip_Erase    = ttk.Button(self._f_buttons, text="Chip Erase", command=cb_Chip_Erase)
+
+        self._draw()
+
         self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+
+    def _draw(self):
+        self._unique_id.grid(row=0, column=0)
+
+        self._btn_Update_Info.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+        self._btn_Chip_Erase.grid(row=1, column=0, sticky="ew")
+
+        self._f_flash_info.grid(row=0, column=0)
+        self._f_flash_id.grid(row=1, column=0, sticky="ns", pady=(5,0))
+
+        self._f_buttons.grid(row=2, column=0, sticky="sew")
+        self._f_buttons.columnconfigure(0, weight=1)
+
+
+    def _validate_str_none_val(self, val: str | None) -> str:
+        return '-' if val == None else val
+
+
+    def SetManufacturer(self, val: str | None):
+        self._manufacturer.set(f"{ self._validate_str_none_val(val) }")
+
+    def SetMemoryType(self, val: str | None):
+        self._memory_type.set(f"{ self._validate_str_none_val(val) }")
+
+    def SetCapacity(self, val: str | None):
+        self._capacity.set(f"{ self._validate_str_none_val(val) }")
+
+    def SetUniqueID(self, val: str | None):
+        self._unique_id.configure(text=f"{ self._validate_str_none_val(val) }")
+
 
     def SetState(self, state: bool):
-        self._btn_ID.configure(state="normal" if state else "disabled")
-        self._btn_ERASE.configure(state="normal" if state else "disabled")
-        self._btn_STATUS.configure(state="normal" if state else "disabled")
-
-            
+        self._btn_Update_Info.configure(state="normal" if state else "disabled")
+        self._btn_Chip_Erase.configure(state="normal" if state else "disabled")
 
 
 
@@ -285,21 +487,63 @@ class FieldFlashCommands(ttk.Frame):
 #  JLink commands
 # **************************************************    
 
-class FieldJLinkCommands(ttk.Frame):
+class FieldJLinkCommands(tk.LabelFrame):
     def __init__(self, parent, cb_HALT: Callable[[None], None], cb_RESET: Callable[[None], None]):
-        super().__init__(parent)
+        super().__init__(parent, text=" JLink ", borderwidth=1, relief="solid", padx=10, pady=10)
         self._parent = parent
 
-        self._halt = ttk.Button(self, text="HALT", command=cb_HALT, padding=(0, 8, 0, 8))
-        self._halt.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=(10, 0))
+        self._jlink_info = ttk.Frame(self)
+        self._device = tk.Label(self._jlink_info, text="-", anchor="w")
+        self._serial_number = tk.Label(self._jlink_info, text="-", anchor="w")
+        self._interface = tk.Label(self._jlink_info, text="-", anchor="w")
+
+        self._buttons = ttk.Frame(self)
+        self._halt = ttk.Button(self._buttons, text="HALT", command=cb_HALT)
+        self._reset = ttk.Button(self._buttons, text="RESET", command=cb_RESET)
         
-        self._reset = ttk.Button(self, text="RESET", command=cb_RESET, padding=(0, 8, 0, 8))
-        self._reset.grid(row=0, column=1, sticky="ew", padx=(5, 0), pady=(10, 0))
-        
+        self._draw()
+
         self.columnconfigure(0, weight=1)
-        self.columnconfigure(1, weight=1)
+        self.rowconfigure(1, weight=1)
+
+
+    def _draw(self):
+        self._draw_jlink_info()
+        self._jlink_info.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+
+        self._draw_buttons()
+        self._buttons.grid(row=1, column=0, sticky="sew", padx=5)
+        self._buttons.columnconfigure(0, weight=1)
+
+    def _draw_jlink_info(self):
+        tk.Label(self._jlink_info, text="Device:", anchor="w").grid(row=0, column=0, sticky="ew")
+        self._device.grid(row=0, column=1, sticky="w")
+
+        tk.Label(self._jlink_info, text="S/N:", anchor="w").grid(row=1, column=0, sticky="ew")
+        self._serial_number.grid(row=1, column=1, sticky="w")
+
+        tk.Label(self._jlink_info, text="Interface:", anchor="w").grid(row=2, column=0, sticky="ew")
+        self._interface.grid(row=2, column=1, sticky="w")
+
+    def _draw_buttons(self):
+        self._halt.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+        self._reset.grid(row=1, column=0, sticky="ew")
+
+
+    def _validate_str_none_val(self, val: str | None) -> str:
+        return '-' if val == None else val
 
 # API
+    def SetDevice(self, val: str | None):
+        self._device.config(text=f"{ self._validate_str_none_val(val) }")
+
+    def SetSerialNumber(self, val: str | None):
+        self._serial_number.config(text=f"{ self._validate_str_none_val(val) }")
+
+    def SetInterface(self, val: str | None):
+        self._interface.config(text=f"{ self._validate_str_none_val(val) }")                
+
+
     def SetStateHALT(self, state: bool):
         self._halt.configure(state="normal" if state else "disabled")
 
