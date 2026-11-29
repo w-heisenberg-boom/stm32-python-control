@@ -205,4 +205,10 @@ class Application:
 
 
 app = Application()
-app.mainloop()
+
+try:
+    app.mainloop()
+except KeyboardInterrupt:
+    pass
+finally:
+    app.OnClose()
