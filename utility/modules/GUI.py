@@ -1,5 +1,5 @@
 import re
-from enum import Enum
+import threading
 from typing import Callable
 from dataclasses import dataclass
 import tkinter as tk
@@ -99,6 +99,10 @@ class EntryNumber(ttk.Entry):
 #
 # ****************************************************************************************************
 
+# **************************************************
+#  Status
+# **************************************************
+
 class WindowError(tk.Toplevel):
     def __init__(self, parent, title: str, message: str):
         super().__init__(parent)
@@ -175,6 +179,135 @@ class WindowInformation(tk.Toplevel):
     def close(self):
         self.destroy()
 
+
+
+class WindowSelection(tk.Toplevel):
+    def __init__(self, parent, title: str, message: str):
+        super().__init__(parent)
+        self._result = False
+
+        self.title(title)
+        self.resizable(False, False)
+        self.geometry("300x100")
+
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.transient(parent)
+
+        self._frame_message = tk.Frame(self)
+        tk.Label(self._frame_message, image="::tk::icons::information").pack(side="left")
+        tk.Label( self._frame_message, text=message).pack(side="right")
+        self._frame_message.pack(side="top", pady=(10, 0))
+
+        self._frame_buttons = ttk.Frame(self)
+        ttk.Button(self._frame_buttons, text="OK", command=self._ok).pack(side="left", padx=5)
+        ttk.Button(self._frame_buttons, text="Cancel", command=self._cancel).pack(side="left", padx=5)
+        self._frame_buttons.pack(side="bottom", pady=15)
+
+        PlaceOnCenter(self)
+
+        if not self.winfo_viewable():
+            self.wait_visibility()
+        self.grab_set()
+        self.focus_set()
+
+    def _ok(self):
+        self._result = True
+        self.destroy()
+
+    def _cancel(self):
+        self._result = False
+        self.destroy()
+
+    @classmethod
+    def show(cls, parent, title: str, message: str) -> bool:
+        window = cls(parent, title, message)
+        window.wait_window()
+        return window._result
+
+    
+
+
+
+# **************************************************
+#  Progress
+# **************************************************
+
+class FlashProcessDotWindow:
+    def __init__(self, parent, title: str, process: str, timeout: int | None = None):
+        self._process = process
+        self._timeout = timeout
+        self._step = 0
+
+        self._cancel_event = threading.Event()
+        self._closed = False
+
+        self._window = tk.Toplevel(parent)
+        self._window.geometry("250x40")
+        self._window.title(title)
+        self._window.resizable(False, False)
+
+        self._window.protocol("WM_DELETE_WINDOW", self._cancel)
+        self._window.transient(parent)
+        self._window.grab_set()
+
+        self._window.lift()
+        self._window.attributes("-topmost", True)
+        self._window.after_idle(lambda: self._window.attributes("-topmost", False))
+
+        self._label = ttk.Label(self._window, text=self._process)
+        self._label.pack(anchor="center", expand=True)
+
+        self._center_on_parent()
+
+    def _center_on_parent(self):
+        self._window.update_idletasks()
+
+        parent_x = self._window.master.winfo_rootx()
+        parent_y = self._window.master.winfo_rooty()
+
+        parent_width = self._window.master.winfo_width()
+        parent_height = self._window.master.winfo_height()
+
+        window_width = self._window.winfo_width()
+        window_height = self._window.winfo_height()
+
+        x = parent_x + (parent_width - window_width) // 2
+        y = parent_y + (parent_height - window_height) // 2
+
+        self._window.geometry(f"+{x}+{y}")
+
+    def _cancel(self):
+        self._cancel_event.set()
+        self.close()
+
+    def update(self):
+        if self._closed:
+            return
+
+        self._step += 1
+        self._label.configure(text=self._process + "." * self._step)
+
+        if self._step >= 3:
+            self._step = 0
+
+    def close(self):
+        if self._closed:
+            return
+
+        self._closed = True
+        self._window.destroy()
+
+    @property
+    def cancelled(self) -> bool:
+        return self._cancel_event.is_set()
+
+    @property
+    def cancel_event(self) -> threading.Event:
+        return self._cancel_event
+
+    @property
+    def timeout(self) -> int | None:
+        return self._timeout
 
 
 

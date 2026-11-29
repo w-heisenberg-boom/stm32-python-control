@@ -1,3 +1,5 @@
+import threading
+
 from modules.BSP.stm32f4xx import *
 from modules.BSP.stm32f407xx import *
 
@@ -36,6 +38,7 @@ class Application:
 
         self.GUI()
         self._config_gui_by_jlink_state(False)
+
 
     def mainloop(self):
         self.root.mainloop()
@@ -153,15 +156,49 @@ class Application:
         return result
 
 
+
+# Erase
     def _cb_flash_Chip_Erase(self):
+        if WindowSelection.show(self.root, "Chip Erase", "Are you sure?"):
+            progress = FlashProcessDotWindow(self.root, "Chip Erase", "Erasing", 20)
+            threading.Thread(target=self._chip_erase_thread, args=(progress,), daemon=True).start()
+        self._cb_flash_Update_Info()
+
+    def _chip_erase_thread(self, progress: FlashProcessDotWindow):
         try:
+            if progress.cancelled:
+                return
+
             self._configure_spi()
+
+            if self.flash.IsChipBusy():
+                raise RuntimeError("Chip is busy")
+
             self.flash.WriteEnable()
             self.flash.EraseChip()
-            print(self.flash.IsChipBusy())
+
+            start = time.monotonic()
+            while not progress.cancelled:
+                if not self.flash.IsChipBusy():
+                    print("Sehr Gut! Successful erased")
+                    return
+
+                if progress.timeout is not None:
+                    if time.monotonic() - start >= progress.timeout:
+                        print("Flash erasing timeout")
+                        return
+
+                if progress.cancel_event.wait(0.5):
+                    break
+
+                self.root.after(0, progress.update)
+            print("Flash erase polling cancelled")
+
         except Exception as e:
-            print(f"Erase flash failed: {e}")
-            return
+            print(f"Error while erasing: {e}")
+
+        finally:
+            self.root.after(0, progress.close)
 
 
 
