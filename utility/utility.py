@@ -160,6 +160,12 @@ class Application:
                 raise RuntimeError("Chip is not connected or busy!")
             
             desc = self.flash.GetDescriptor()
+
+        except pylink.errors.JLinkException as e:
+            WindowError(self.root, "SPI Flash", f"Read ID failed: {e}")
+            self._config_gui_by_jlink_state(False)
+            return
+
         except Exception as e:
             WindowError(self.root, "SPI Flash", f"Read ID failed: {e}")
             return
@@ -213,6 +219,11 @@ class Application:
 
                 self.root.after(0, progress.update)
             WindowWarning(self.root, "SPI Flash", f"Erase polling cancelled, chip may still be busy")
+
+        except pylink.errors.JLinkException as e:
+            WindowError(self.root, "SPI Flash", f"Erasing failed: {e}")
+            self._config_gui_by_jlink_state(False)
+            return
 
         except Exception as e:
             WindowError(self.root, "SPI Flash", f"Erasing failed: {e}")

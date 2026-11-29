@@ -28,6 +28,7 @@ class JLinkController:
         try:
             self._jlink.memory_write32(address, [value & 0xFFFFFFFF])
         except pylink.errors.JLinkException:
+            self._jlink = None
             raise pylink.errors.JLinkException(self._get_connection_error())
         except Exception:
             raise
@@ -39,6 +40,7 @@ class JLinkController:
         try:
             return self._jlink.memory_read32(address, 1)[0]
         except pylink.errors.JLinkException:
+            self._jlink = None
             raise pylink.errors.JLinkException(self._get_connection_error())
         except Exception:
             raise   
@@ -83,6 +85,7 @@ class JLinkController:
         try:
             self._jlink.reset(halt=False)
         except pylink.errors.JLinkException:
+            self._jlink = None
             raise pylink.errors.JLinkException(self._get_connection_error())
         except Exception:
             raise   
