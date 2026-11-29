@@ -32,9 +32,9 @@ class Application:
         self.fieldFlash = FieldFlashCommands(self.root, self._cb_flash_Update_Info, self._cb_flash_Chip_Erase)
         self.fieldJLink = FieldJLinkCommands(self.root, self._cb_JLink_HALT, self._cb_JLink_RESET)
 
-        self.fieldJLink.SetDevice("STM32F407VG")
+        self.fieldJLink.SetDevice("STM32F407VG") # TODO: Replace this stub with real data
         self.fieldJLink.SetSerialNumber("---")
-        self.fieldJLink.SetInterface("SWD (4 MHz)")
+        self.fieldJLink.SetInterface("SWD (4 MHz)") # TODO: Replace this stub with real data
 
         self.GUI()
         self._config_gui_by_jlink_state(False)
@@ -139,6 +139,10 @@ class Application:
     def _cb_flash_Update_Info(self):
         try:
             self._configure_spi()
+
+            if not self.flash.CheckConnection() or self.flash.IsChipBusy():
+                raise RuntimeError("Chip is not connected or busy!")
+            
             desc = self.flash.GetDescriptor()
         except Exception as e:
             print(f"Read flash ID failed: {e}")
@@ -162,7 +166,6 @@ class Application:
         if WindowSelection.show(self.root, "Chip Erase", "Are you sure?"):
             progress = FlashProcessDotWindow(self.root, "Chip Erase", "Erasing", 20)
             threading.Thread(target=self._chip_erase_thread, args=(progress,), daemon=True).start()
-        self._cb_flash_Update_Info()
 
     def _chip_erase_thread(self, progress: FlashProcessDotWindow):
         try:
@@ -171,8 +174,8 @@ class Application:
 
             self._configure_spi()
 
-            if self.flash.IsChipBusy():
-                raise RuntimeError("Chip is busy")
+            if not self.flash.CheckConnection() or self.flash.IsChipBusy():
+                raise RuntimeError("Chip is not connected or busy!")
 
             self.flash.WriteEnable()
             self.flash.EraseChip()

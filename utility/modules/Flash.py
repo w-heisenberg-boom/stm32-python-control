@@ -156,6 +156,16 @@ class Flash:
 
 
 
+    def CheckConnection(self) -> bool:
+        id = self._transfer(bytes([FLASH_READ_IDENTIFICATION]), 3)
+        return not all(b == 0xFF for b in id) and not all(b == 0x00 for b in id)
+    
+    def IsChipBusy(self) -> bool:
+        status = self._transfer(bytes([FLASH_READ_STATUS_1]), 1)[0]
+        return bool(status & 0x01)
+
+
+
     def GetDescriptor(self) -> Descriptor:
         main = self._transfer(bytes([FLASH_READ_IDENTIFICATION]), 3)
         id = self._transfer(bytes([FLASH_UNIQUE_ID_NUMBER]), 12)
@@ -173,8 +183,3 @@ class Flash:
 
     def EraseChip(self): 
         self._transfer(bytes([FLASH_CHIP_ERASE]), 0)
-
-
-    def IsChipBusy(self) -> bool:
-        status = self._transfer(bytes([FLASH_READ_STATUS_1]), 1)[0]
-        return bool(status & 0x01)
