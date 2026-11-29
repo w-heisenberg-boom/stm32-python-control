@@ -16,6 +16,8 @@ from modules.GUI import *
 class Application:
     def __init__(self):
         self.root = tk.Tk()
+        self._closing = False
+
         self.jlink = JLinkController("STM32F407VG")
         self.flash = Flash(FlashAccess(self._transfer, self._select_chip))
         
@@ -44,10 +46,14 @@ class Application:
         self.root.mainloop()
 
     def OnClose(self):
+        if self._closing:
+            return
+        self._closing = True
+
         try:
             self.jlink.disconnect()
         finally:
-            self.root.destroy()        
+            self.root.destroy()
 
         
     def GUI(self):
