@@ -113,7 +113,7 @@ class Application:
     def _cb_JLink_HALT(self):
         try:
             self.jlink.halt()
-        except pylink.errors.JLinkException as e:
+        except Exception as e:
             WindowError(self.root, "JLink", f"HALT failed: {e}")
             return
 
@@ -122,8 +122,9 @@ class Application:
     def _cb_JLink_RESET(self):
         try:
             self.jlink.reset()
-        except pylink.errors.JLinkException as e:
+        except Exception as e:
             WindowError(self.root, "JLink", f"RESET failed: {e}")
+            self._config_gui_by_jlink_state(False)
             return
 
         self._config_gui_by_jlink_state(False)
