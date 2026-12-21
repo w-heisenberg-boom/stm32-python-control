@@ -31,8 +31,8 @@ class Application:
 
         self.spi = SPIShell()
         spi_selections = [  FieldSPISelection.Represent("SPI1", ["PA5", "PB3"], ["PA6","PB4"], ["PA7","PB5"]),  
-                            FieldSPISelection.Represent("SPI2", ["PB10", "PB13"], ["PB15","PC3"], ["PB14","PC2"]),
-                            FieldSPISelection.Represent("SPI3", ["PB3", "PC10"], ["PB5","PC12"], ["PB4","PC11"]) ]
+                            FieldSPISelection.Represent("SPI2", ["PB13", "PB10"], ["PB14","PC2"], ["PB15","PC3"]),
+                            FieldSPISelection.Represent("SPI3", ["PB3", "PC10"], ["PB4","PC11"], ["PB5","PC12"]) ]
         nss_ports = [ "GPIOA", "GPIOB", "GPIOC", "GPIOD", "GPIOE", "GPIOF", "GPIOG", "GPIOH" ]
 
         self.fieldSPI = FieldSPISelection(self.root, spi_selections, nss_ports)
