@@ -318,8 +318,8 @@ SPI2_CAPABILITY = SPICapability(
     PERIPRH = SPI2,
     ALTER = PinAlter.AF5,
 
-    SCK =  [PortPin(GPIOB, 10),
-            PortPin(GPIOB, 13)],
+    SCK =  [PortPin(GPIOB, 13),
+            PortPin(GPIOB, 10)],
 
     MISO = [PortPin(GPIOB, 14),
             PortPin(GPIOC, 2)],
@@ -336,10 +336,10 @@ SPI3_CAPABILITY = SPICapability(
             PortPin(GPIOC, 10)],
 
     MISO = [PortPin(GPIOB, 4),
-            PortPin(GPIOC, 12)],
+            PortPin(GPIOC, 11)],
 
     MOSI = [PortPin(GPIOB, 5),
-            PortPin(GPIOC, 11)])
+            PortPin(GPIOC, 12)])
 
 
 SPI_CAPABILITIES = {
